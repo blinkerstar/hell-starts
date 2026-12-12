@@ -466,9 +466,81 @@ nav.querySelectorAll('a').forEach(link => link.addEventListener('click', () => {
   toggle.setAttribute('aria-expanded', 'false');
   toggle.textContent = '☰';
 }));
-document.querySelectorAll('[data-provider]').forEach(button => button.addEventListener('click', () => {
-  alert(button.dataset.provider + ' sign-in is not connected yet. Add your OAuth sign-in URL to activate this button.');
-}));
+// ==========================================
+// HELLS TEAM - SUPABASE AUTHENTICATION
+// ==========================================
+
+const SUPABASE_URL = 'https://hfsworocamjihanlzihb.supabase.co';
+
+const SUPABASE_ANON_KEY = 'sb_publishable_kYDUuavIPCMb9JUPYF8TFg_HVmfd6eP';
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+
+const accessSection = document.querySelector('.access-section');
+const dashboard = document.getElementById('hellHubDashboard');
+
+// Mostrar u ocultar el área privada
+function updateAuthentication(session) {
+  const authenticated = Boolean(session);
+
+  if (accessSection) {
+    accessSection.hidden = authenticated;
+  }
+
+  if (dashboard) {
+    dashboard.hidden = !authenticated;
+  }
+}
+
+// Inicio de sesión con Discord o Google
+document.querySelectorAll('[data-provider]').forEach(button => {
+  button.addEventListener('click', async () => {
+    const provider = button.dataset.provider.toLowerCase();
+
+    if (!['discord', 'google'].includes(provider)) return;
+
+    button.disabled = true;
+
+    try {
+      const { error } = await supabaseClient.auth.signInWithOAuth({
+        provider: provider,
+        options: {
+          redirectTo: window.location.origin + window.location.pathname
+        }
+      });
+
+      if (error) throw error;
+
+    } catch (error) {
+      console.error('Authentication error:', error);
+      alert('No se pudo iniciar sesión: ' + error.message);
+      button.disabled = false;
+    }
+  });
+});
+
+// Recuperar sesión al entrar o regresar de Discord
+async function restoreSession() {
+  const { data, error } = await supabaseClient.auth.getSession();
+
+  if (error) {
+    console.error('Session error:', error);
+    updateAuthentication(null);
+    return;
+  }
+
+  updateAuthentication(data.session);
+}
+
+// Detectar cambios de sesión
+supabaseClient.auth.onAuthStateChange((event, session) => {
+  updateAuthentication(session);
+});
+
+restoreSession();
 
 // Private category navigation: activate the selected content panel.
 const hubPanels = [...document.querySelectorAll('.hub-panel')];
@@ -498,6 +570,208 @@ musicPlay.addEventListener('click',()=>{if(!audioEl.src){noTracks();return;}if(a
 audioEl.addEventListener('ended',()=>{musicPlay.textContent='▶';musicStatus.textContent='Reproducción finalizada';});
 // Store cards are category selectors; detailed offers and checkout links can be added later.
 document.querySelectorAll('[data-stock]').forEach(card=>card.addEventListener('click',e=>{e.preventDefault();const name=card.dataset.stock;const note=document.querySelector('.hub-stock-note');note.textContent=name+': categoría seleccionada. Los productos, precios y método de solicitud se configurarán cuando definamos sus detalles.';}));
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+// ======================================
+// HELLS TEAM - MENÚ Y SUPABASE
+// ======================================
+
+const SUPABASE_URL = 'https://hfsworocamjihanlzihb.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_kYDUuavIPCMb9JUPYF8TFg_HVmfd6eP';
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+// ======================================
+// MENÚ MÓVIL
+// ======================================
+
+const toggle = document.getElementById('mobileToggle');
+const nav = document.getElementById('mainNav');
+
+toggle.addEventListener('click', () => {
+  const open = nav.classList.toggle('open');
+  toggle.setAttribute('aria-expanded', String(open));
+  toggle.textContent = open ? '×' : '☰';
+});
+
+nav.querySelectorAll('a').forEach(link => {
+  link.addEventListener('click', () => {
+    nav.classList.remove('open');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.textContent = '☰';
+  });
+});
+
+// ======================================
+// INICIO DE SESIÓN
+// ======================================
+
+const accessSection = document.getElementById('access');
+const dashboard = document.getElementById('hellHubDashboard');
+
+function updateAuthentication(session) {
+  const authenticated = Boolean(session);
+
+  accessSection.hidden = authenticated;
+  dashboard.hidden = !authenticated;
+}
+
+document.querySelectorAll('[data-provider]').forEach(button => {
+  button.addEventListener('click', async () => {
+    const provider = button.dataset.provider.toLowerCase();
+
+    if (!['discord', 'google'].includes(provider)) return;
+
+    button.disabled = true;
+
+    try {
+      const { error } = await supabaseClient.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: window.location.origin + window.location.pathname
+        }
+      });
+
+      if (error) throw error;
+      } catch (error) {
+      console.error(error);
+      alert('Error al iniciar sesión: ' + error.message);
+      button.disabled = false;
+    }
+  });
+});
+
+// Recuperar sesión guardada
+async function restoreSession() {
+  const { data, error } = await supabaseClient.auth.getSession();
+
+  if (error) {
+    console.error(error);
+    updateAuthentication(null);
+    return;
+  }
+
+  updateAuthentication(data.session);
+}
+
+// Detectar cambios de sesión
+supabaseClient.auth.onAuthStateChange((event, session) => {
+  updateAuthentication(session);
+});
+
+restoreSession();
+
+// ======================================
+// NAVEGACIÓN DE LAS TRES CATEGORÍAS
+// ======================================
+
+const hubPanels = [...document.querySelectorAll('.hub-panel')];
+const hubLinks = [...document.querySelectorAll('.hellhub-category')];
+
+function showHubPanel(id) {
+  const panel = hubPanels.find(p => p.dataset.panel === id);
+  if (!panel) return;
+
+  hubPanels.forEach(p => {
+    p.classList.toggle('is-active', p === panel);
+  });
+
+  hubLinks.forEach(a => {
+    if (a.getAttribute('href') === '#' + id) {
+      a.setAttribute('aria-current', 'page');
+    } else {
+      a.removeAttribute('aria-current');
+    }
+  });
+}
+
+hubLinks.forEach(a => {
+  a.addEventListener('click', e => {
+    const target = (a.getAttribute('href') || '').slice(1);
+
+    if ([
+      'hub-graphics',
+      'hub-hells-stock',
+      'hub-hell-team'
+    ].includes(target)) {
+      e.preventDefault();
+      showHubPanel(target);
+    }
+  });
+});
+
+// ======================================
+// REPRODUCTOR Y VOLUMEN
+// ======================================
+
+const audioEl = document.getElementById('hellsAudio');
+const volumeSlider = document.getElementById('musicVolume');
+const volumeReadout = document.getElementById('musicVolumeValue');
+
+function applyVolume() {
+  const v = Number(volumeSlider.value);
+  volumeReadout.value = v + '%';
+  volumeReadout.textContent = v + '%';
+  audioEl.volume = v / 100;
+}
+
+volumeSlider.addEventListener('input', applyVolume);
+applyVolume();
+
+const musicStatus = document.getElementById('musicStatus');
+const musicPlay = document.getElementById('musicPlay');
+
+function noTracks() {
+  musicStatus.textContent =
+    'Todavía no hay canciones cargadas. Envíame los audios para activar la reproducción.';
+}
+
+document.getElementById('musicPrev').addEventListener('click', noTracks);
+document.getElementById('musicNext').addEventListener('click', noTracks);
+
+musicPlay.addEventListener('click', () => {
+  if (!audioEl.src) {
+    noTracks();
+    return;
+  }
+
+  if (audioEl.paused) {
+    audioEl.play().then(() => {
+      musicPlay.textContent = 'Ⅱ';
+      musicStatus.textContent = 'Reproduciendo';
+    }).catch(noTracks);
+  } else {
+    audioEl.pause();
+    musicPlay.textContent = '▶';
+    musicStatus.textContent = 'En pausa';
+  }
+});
+
+audioEl.addEventListener('ended', () => {
+  musicPlay.textContent = '▶';
+  musicStatus.textContent = 'Reproducción finalizada';
+});
+
+// ======================================
+// TARJETAS DE HELLS STOCK
+// ======================================
+
+document.querySelectorAll('[data-stock]').forEach(card => {
+  card.addEventListener('click', e => {
+    e.preventDefault();
+
+    const name = card.dataset.stock;
+    const note = document.querySelector('.hub-stock-note');
+
+    note.textContent = name +
+      ': categoría seleccionada. Los productos, precios y método de solicitud se configurarán cuando definamos sus detalles.';
+  });
+});
 
 </script>
 </body>
