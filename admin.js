@@ -1,0 +1,59 @@
+(() => {
+"use strict";
+const API = "https://hells-stars.sybauruzzo.workers.dev";
+const $ = id => document.getElementById(id);
+const state = { admin: null, sessionToken: null, licenses: [], users: [], devices: [], activity: [] };
+const titles = {dashboard:"Dashboard",licenses:"Licencias",users:"Usuarios",uids:"UID y baneos",devices:"Dispositivos",online:"Conectados",activity:"Historial"};
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600)}
+function setTheme(theme){document.body.classList.toggle("dark",theme==="dark");localStorage.setItem("hs-admin-theme",theme);$("themeBtn").textContent=theme==="dark"?"☼":"◐"}
+setTheme(localStorage.getItem("hs-admin-theme") || "dark");
+$("themeBtn").addEventListener("click",()=>setTheme(document.body.classList.contains("dark")?"light":"dark"));
+async function api(path, options={}) {
+  const auth = state.sessionToken ? {"Authorization": "Bearer " + state.sessionToken} : {};
+  const response = await fetch(API + path, {...options, headers:{"Content-Type":"application/json", ...auth, ...(options.headers||{})}});
+  const data = await response.json().catch(()=>({}));
+  if(response.status===401){showLogin();throw new Error("La sesión expiró. Inicia sesión nuevamente.");}
+  if(!response.ok || data.ok===false) throw new Error(data.error || data.message || `Error HTTP ${response.status}`);
+  return data;
+}
+function showLogin(){ $("appView").hidden=true; $("loginView").hidden=false; }
+function showApp(){ $("loginView").hidden=true; $("appView").hidden=false; }
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();$("loginMessage").textContent="Comprobando acceso…";
+  try{const data=await api("/api/admin/session/login",{method:"POST",body:JSON.stringify({password:$("adminPassword").value})});state.sessionToken=data.token;state.admin=data.admin||null;$("adminName").textContent=state.admin?.username||"Administrador";showApp();await loadDashboard();$("loginMessage").textContent="";}
+  catch(err){$("loginMessage").textContent=err.message;}
+});
+$("logoutBtn").addEventListener("click",async()=>{try{await api("/api/admin/session/logout",{method:"POST",body:"{}"});}catch(_){}state.sessionToken=null;state.admin=null;showLogin();$("adminPassword").value="";});
+async function checkSession(){if(!state.sessionToken){showLogin();return;}try{const d=await api("/api/admin/session");state.admin=d.admin||null;$("adminName").textContent=state.admin?.username||"Administrador";showApp();await loadDashboard();}catch(_){showLogin();}}
+function navigate(page){document.querySelectorAll(".nav-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));$("pageTitle").textContent=titles[page]||"Dashboard";$("sidebar").classList.remove("open");if(page==="licenses")loadLicenses();if(page==="devices")loadDevices();if(page==="activity")loadActivity();if(page==="online")loadOnline();if(page==="users")loadUsers();if(page==="uids")loadUids();}
+document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
+document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.goto)));
+$("menuBtn").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
+function renderTable(target, headers, rows){$(target).innerHTML=rows.length?`<table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`:'<div class="empty">No hay registros para mostrar.</div>'}
+function status(v){return `<span class="status">${esc(v||"—")}</span>`}
+async function loadDashboard(){try{const d=await api("/api/admin/dashboard");const s=d.stats||d;const map={statTotal:"totalLicenses",statActive:"activeLicenses",statExpired:"expiredLicenses",statRevoked:"revokedLicenses",statBanned:"bannedLicenses",statUsers:"totalUsers",statDevices:"totalDevices",statOnline:"onlineUsers"};for(const [id,key] of Object.entries(map))$(id).textContent=s[key]??"—";const rows=(d.recentActivity||[]).map(x=>`<tr><td>${esc(x.created_at||x.createdAt)}</td><td>${esc(x.actor)}</td><td>${esc(x.action)}</td><td>${esc(x.target)}</td></tr>`);renderTable("recentActivity",["Fecha","Actor","Acción","Objetivo"],rows);}catch(e){$("recentActivity").innerHTML=`<div class="empty">${esc(e.message)}<br>Comprueba que el Worker tenga implementado GET /api/admin/dashboard.</div>`;}}
+$("refreshDashboard").addEventListener("click",loadDashboard);
+async function loadLicenses(){try{const q=encodeURIComponent($("licenseSearch").value),s=encodeURIComponent($("licenseStatus").value);const d=await api(`/api/admin/licenses/list?search=${q}&status=${s}`);const list=d.licenses||d.data||[];state.licenses=list;renderTable("licensesTable",["ID","Licencia","Estado","Creación","Vencimiento","Dispositivos","Nota","Acciones"],list.map(x=>`<tr><td>${esc(x.id)}</td><td><code>${esc(x.key||x.license||x.key_preview||"Protegida")}</code></td><td>${status(x.status)}</td><td>${esc(x.created_at||"—")}</td><td>${esc(x.expires_at||"Permanente")}</td><td>${esc(x.device_count??"—")} / ${esc(x.max_devices)}</td><td>${esc(x.note)}</td><td><div class="row-actions"><button class="mini-btn" data-action="renew" data-id="${esc(x.id)}">Renovar</button><button class="mini-btn" data-action="revoke" data-id="${esc(x.id)}">Revocar</button><button class="mini-btn" data-action="ban" data-id="${esc(x.id)}">Ban</button><button class="mini-btn" data-action="unban" data-id="${esc(x.id)}">Unban</button></div></td></tr>`));}catch(e){$("licensesTable").innerHTML=`<div class="empty">${esc(e.message)}<br>Se requiere GET /api/admin/licenses/list con sesión administrativa.</div>`;}}
+$("loadLicenses").addEventListener("click",loadLicenses);
+$("licenseSearch").addEventListener("keydown",e=>{if(e.key==="Enter")loadLicenses()});
+$("licenseStatus").addEventListener("change",loadLicenses);
+$("openCreateModal").addEventListener("click",()=>$("createModal").hidden=false);
+$("closeCreateModal").addEventListener("click",()=>$("createModal").hidden=true);
+$("duration").addEventListener("change",()=>$("customDuration").hidden=$("duration").value!=="custom");
+$("createLicenseForm").addEventListener("submit",async e=>{e.preventDefault();$("createMessage").textContent="Generando…";$("createdKeyBox").hidden=true;const duration=$("duration").value;const secondsMap={"1m":60,"5m":300,"1d":86400,"3d":259200,"5d":432000,"10d":864000,"15d":1296000,"30d":2592000,"365d":31536000,"permanent":0};const body={durationSeconds:duration==="custom"?Number($("customDays").value)*86400:secondsMap[duration],maxDevices:Number($("maxDevices").value),note:$("licenseNote").value};try{const d=await api("/api/admin/licenses/create",{method:"POST",body:JSON.stringify(body)});const key=d.key||d.licenseKey||d.license?.key;if(!key)throw new Error("El Worker no devolvió la clave en la respuesta.");$("createdKey").textContent=key;$("createdKeyBox").hidden=false;$("createMessage").textContent="Licencia creada correctamente.";}catch(err){$("createMessage").textContent=err.message;}});
+$("copyKey").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("createdKey").textContent);toast("Clave copiada");}catch(_){toast("No se pudo copiar automáticamente");}});
+$("licensesTable").addEventListener("click",async e=>{const b=e.target.closest("[data-action]");if(!b)return;const id=b.dataset.id,action=b.dataset.action;if(!confirm(`¿Confirmas la acción ${action} para la licencia ${id}?`))return;try{let path=`/api/admin/licenses/${action}`;let payload={id};if(action==="renew"){const days=Number(prompt("¿Cuántos días deseas agregar?", "30"));if(!Number.isFinite(days)||days<=0)return;payload.durationSeconds=Math.floor(days*86400);}await api(path,{method:"POST",body:JSON.stringify(payload)});toast("Acción completada");loadLicenses();}catch(err){toast(err.message)}});
+async function loadUsers(){try{const d=await api(`/api/admin/users/list?search=${encodeURIComponent($("userSearch").value)}`);const a=d.users||[];renderTable("usersTable",["Usuario","UID","Licencia","IP","Estado","Registro","Última actividad"],a.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.uid)}</td><td>${esc(x.license_id??x.license)}</td><td>${esc(x.ip)}</td><td>${status(x.status)}</td><td>${esc(x.created_at)}</td><td>${esc(x.last_seen)}</td></tr>`));}catch(e){$("usersTable").innerHTML=`<div class="empty">${esc(e.message)}</div>`;}}
+async function loadUids(){try{const d=await api(`/api/admin/uids/list?search=${encodeURIComponent($("uidSearch").value)}`);const a=d.uids||[];renderTable("uidsTable",["UID","Usuario","Estado","Última actividad","Acciones"],a.map(x=>`<tr><td>${esc(x.uid)}</td><td>${esc(x.name)}</td><td>${status(x.status)}</td><td>${esc(x.last_seen)}</td><td><button class="mini-btn" data-uid-action="${x.banned?"unban":"ban"}" data-uid="${esc(x.uid)}">${x.banned?"Desbanear":"Banear"}</button></td></tr>`));}catch(e){$("uidsTable").innerHTML=`<div class="empty">${esc(e.message)}</div>`;}}
+$("loadUsers").addEventListener("click",loadUsers);$("loadUids").addEventListener("click",loadUids);
+$("uidsTable").addEventListener("click",async e=>{const b=e.target.closest("[data-uid-action]");if(!b)return;try{await api(`/api/admin/uids/${b.dataset.uidAction}`,{method:"POST",body:JSON.stringify({uid:b.dataset.uid})});loadUids();}catch(err){toast(err.message)}});
+async function loadDevices(){try{const d=await api(`/api/admin/devices/list?search=${encodeURIComponent($("deviceSearch").value)}`);const a=d.devices||[];renderTable("devicesTable",["ID","Licencia","Device ID","Nombre","Primera conexión","Última conexión","Acciones"],a.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.license_id)}</td><td>${esc(x.device_id)}</td><td>${esc(x.device_label)}</td><td>${esc(x.first_seen)}</td><td>${esc(x.last_seen)}</td><td><button class="mini-btn" data-remove-device="${esc(x.id)}">Eliminar</button></td></tr>`));}catch(e){$("devicesTable").innerHTML=`<div class="empty">${esc(e.message)}</div>`;}}
+$("loadDevices").addEventListener("click",loadDevices);$("searchDevices").addEventListener("click",loadDevices);
+$("devicesTable").addEventListener("click",async e=>{const b=e.target.closest("[data-remove-device]");if(!b||!confirm("¿Eliminar este dispositivo autorizado?"))return;try{await api("/api/admin/devices/remove",{method:"POST",body:JSON.stringify({id:b.dataset.removeDevice})});toast("Dispositivo eliminado");loadDevices();}catch(err){toast(err.message)}});
+async function loadOnline(){try{const d=await api("/api/admin/online");const a=d.users||[];renderTable("onlineTable",["Usuario","UID","IP","Licencia","Dispositivo","Última actividad"],a.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.uid)}</td><td>${esc(x.ip)}</td><td>${esc(x.license_id)}</td><td>${esc(x.device_label)}</td><td>${esc(x.last_seen)}</td></tr>`));}catch(e){$("onlineTable").innerHTML=`<div class="empty">${esc(e.message)}</div>`;}}
+async function loadActivity(){try{const d=await api(`/api/admin/audit/list?search=${encodeURIComponent($("activitySearch").value)}`);const a=d.logs||d.entries||[];renderTable("activityTable",["Fecha","Actor","Acción","Objetivo","Detalles"],a.map(x=>`<tr><td>${esc(x.created_at)}</td><td>${esc(x.actor)}</td><td>${esc(x.action)}</td><td>${esc(x.target)}</td><td>${esc(x.details)}</td></tr>`));}catch(e){$("activityTable").innerHTML=`<div class="empty">${esc(e.message)}</div>`;}}
+$("loadActivity").addEventListener("click",loadActivity);$("searchActivity").addEventListener("click",loadActivity);
+checkSession();
+setInterval(()=>{if(!$("appView").hidden && $("page-online").classList.contains("active"))loadOnline();},15000);
+})();
