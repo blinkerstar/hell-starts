@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#000000">
 <title>HELLS STARS — Admin Panel</title>
 <link rel="stylesheet" href="admin.css">
+<style>#licensePlanField[hidden]{display:none!important}</style>
 </head>
 <body>
 <div id="loginView" class="login-shell">
@@ -115,10 +116,10 @@
       <option value="website" selected>HELLS STARS WEBSITE</option>
       <option value="hells_ios">HELLS — iOS APP</option>
     </select></label>
-    <label>Tipo de Key<select id="licensePlan" required>
+    <div id="licensePlanField"><label>Tipo de Key<select id="licensePlan" required>
       <option value="basic" selected>KEY BASIC</option>
       <option value="premium">KEY PREMIUM</option>
-    </select></label>
+    </select></label></div>
     <label>Duración<select id="duration" required>
       <option value="1m">1 minuto</option><option value="5m">5 minutos</option><option value="1d" selected>1 día</option><option value="3d">3 días</option><option value="5d">5 días</option><option value="10d">10 días</option><option value="15d">15 días</option><option value="30d">30 días</option><option value="365d">1 año</option><option value="permanent">Permanente</option><option value="custom">Personalizada</option>
     </select></label>
