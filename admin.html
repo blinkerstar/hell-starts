@@ -111,6 +111,10 @@
 <div class="modal-backdrop" id="createModal" hidden>
   <form class="modal" id="createLicenseForm">
     <div class="modal-head"><div><p class="eyebrow">LICENSING</p><h2>Generar licencia</h2></div><button type="button" class="icon-button" id="closeCreateModal" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <label>Tipo de Key<select id="licensePlan" required>
+      <option value="basic" selected>KEY BASIC</option>
+      <option value="premium">KEY PREMIUM</option>
+    </select></label>
     <label>Duración<select id="duration" required>
       <option value="1m">1 minuto</option><option value="5m">5 minutos</option><option value="1d" selected>1 día</option><option value="3d">3 días</option><option value="5d">5 días</option><option value="10d">10 días</option><option value="15d">15 días</option><option value="30d">30 días</option><option value="365d">1 año</option><option value="permanent">Permanente</option><option value="custom">Personalizada</option>
     </select></label>
